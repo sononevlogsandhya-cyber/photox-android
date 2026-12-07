@@ -1,0 +1,41 @@
+name: Photo X APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join and unzip the project
+        run: |
+          cat photox-part*.bin > photox.zip
+          unzip -q photox.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Android platform, build-tools and NDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.3.13750724"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: photocraft-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Build APK
+        working-directory: photocraft-android
+        run: |
+          chmod +x apps/photocraft-android/build.sh apps/photocraft-android/android/gradlew
+          apps/photocraft-android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoX-apk
+          path: photocraft-android/target/android/*.apk
